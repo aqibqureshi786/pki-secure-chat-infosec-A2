@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+
+# Environment variables (secrets)
+.env
+
+# Private keys and certificates
+certs/*.key
+certs/*.pem
+ca/
+
+# Database
+*.db
+
+# Transcripts (user data)
+transcripts/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
