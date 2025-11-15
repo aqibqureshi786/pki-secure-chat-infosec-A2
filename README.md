@@ -466,8 +466,8 @@ Signature = RSA_Sign_PKCS1v15_SHA256(private_key, Data_To_Sign)
 
 ## 👥 Author
 
-**Student Name:** [Your Name]  
-**Roll Number:** [Your Roll Number]  
+**Student Name:** Aqib Mehmood Qureshi
+**Roll Number:** 22P-9430
 **Course:** CS-3002 Information Security  
 **Institution:** FAST-NU  
 **Semester:** Fall 2025
