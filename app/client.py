@@ -172,13 +172,17 @@ class SecureChatClient:
         # Encrypt message
         ciphertext = aes_encrypt(self.aes_key, plaintext.encode())
         
-        # Sign (seqno || ciphertext)
-        data_to_sign = str(self.seqno).encode() + ciphertext
+        # Get timestamp
+        timestamp = now_ms()
+        
+        # Sign (seqno || timestamp || ciphertext)
+        data_to_sign = str(self.seqno).encode() + str(timestamp).encode() + ciphertext
         signature = sign_data(self.client_key_pem, data_to_sign)
         
         # Create and send ChatMessage
         msg = ChatMessage(
             seqno=self.seqno,
+            ts=timestamp,
             ciphertext_b64=b64e(ciphertext),
             signature_b64=b64e(signature),
             sender=get_cert_cn(self.client_cert_pem)
@@ -209,7 +213,7 @@ class SecureChatClient:
         # Verify signature
         ciphertext = b64d(msg.ciphertext_b64)
         signature = b64d(msg.signature_b64)
-        data_to_verify = str(msg.seqno).encode() + ciphertext
+        data_to_verify = str(msg.seqno).encode() + str(msg.ts).encode() + ciphertext
         
         if not verify_signature(self.server_public_key_pem.decode(), data_to_verify, signature):
             print("[!] SIGNATURE VERIFICATION FAILED!")
@@ -237,6 +241,13 @@ class SecureChatClient:
             
             if user_input.lower() in ['quit', 'exit', 'q']:
                 print("\nExiting chat...")
+                # Send disconnect notification to server
+                try:
+                    disconnect_msg = Disconnect(message="Client disconnecting")
+                    self.sock.sendall(disconnect_msg.model_dump_json().encode())
+                    print("[>] Disconnect notification sent")
+                except:
+                    pass
                 break
             
             if not user_input:
@@ -257,9 +268,12 @@ class SecureChatClient:
         
     def close(self):
         """Close connection and receive session receipt."""
-        print("\n[*] Closing connection...")
+        print("\n[*] Waiting for session receipt...")
         
         try:
+            # Set timeout to wait for receipt
+            self.sock.settimeout(10.0)
+            
             # Receive SessionReceipt
             data = self.sock.recv(4096).decode()
             receipt = SessionReceipt.model_validate_json(data)
@@ -287,6 +301,8 @@ class SecureChatClient:
             else:
                 print("[!] Receipt signature verification failed!")
                 
+        except socket.timeout:
+            print("[!] Timeout waiting for receipt")
         except Exception as e:
             print(f"[!] Error receiving receipt: {e}")
         

@@ -101,11 +101,13 @@ print("\n[7/8] Sending encrypted message...")
 seqno = 1
 plaintext = "Hello from automated test!"
 ciphertext = aes_encrypt(aes_key, plaintext.encode())
-data_to_sign = str(seqno).encode() + ciphertext
+timestamp = int(time.time() * 1000)
+data_to_sign = str(seqno).encode() + str(timestamp).encode() + ciphertext
 signature = sign_data(client_key_pem, data_to_sign)
 
 msg = ChatMessage(
     seqno=seqno,
+    ts=timestamp,
     ciphertext_b64=b64e(ciphertext),
     signature_b64=b64e(signature),
     sender=get_cert_cn(client_cert_pem)
@@ -122,7 +124,7 @@ print(f"  Seqno: {response_msg.seqno}")
 # Verify signature
 response_ct = b64d(response_msg.ciphertext_b64)
 response_sig = b64d(response_msg.signature_b64)
-data_to_verify = str(response_msg.seqno).encode() + response_ct
+data_to_verify = str(response_msg.seqno).encode() + str(response_msg.ts).encode() + response_ct
 
 if verify_signature(server_public_key_pem.decode(), data_to_verify, response_sig):
     print("✓ Signature verified")

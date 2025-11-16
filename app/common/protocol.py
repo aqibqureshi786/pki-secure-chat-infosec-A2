@@ -44,8 +44,9 @@ class DHServerKeyExchange(BaseModel):
 class ChatMessage(BaseModel):
     """Encrypted and signed chat message."""
     seqno: int = Field(ge=1)  # Sequence number (>= 1)
+    ts: int  # Timestamp in milliseconds since epoch
     ciphertext_b64: str  # AES-encrypted message
-    signature_b64: str  # RSA signature of (seqno || ciphertext)
+    signature_b64: str  # RSA signature of (seqno || ts || ciphertext)
     sender: str  # Common name from certificate
 
 
@@ -67,4 +68,9 @@ class ErrorResponse(BaseModel):
     """Generic error response."""
     error: str  # Error code: "BAD_CERT", "SIG_FAIL", "REPLAY"
     message: str
+
+
+class Disconnect(BaseModel):
+    """Client disconnect notification."""
+    message: str = "Client disconnecting"
 

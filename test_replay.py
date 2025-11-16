@@ -65,11 +65,14 @@ print("\n[*] Sending message #1 (seqno=1)...")
 seqno = 1
 plaintext = "First message"
 ciphertext = aes_encrypt(aes_key, plaintext.encode())
-data_to_sign = str(seqno).encode() + ciphertext
+import time
+timestamp = int(time.time() * 1000)
+data_to_sign = str(seqno).encode() + str(timestamp).encode() + ciphertext
 signature = sign_data(client_key_pem, data_to_sign)
 
 msg1 = ChatMessage(
     seqno=seqno,
+    ts=timestamp,
     ciphertext_b64=b64e(ciphertext),
     signature_b64=b64e(signature),
     sender=get_cert_cn(client_cert_pem)

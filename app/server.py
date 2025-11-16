@@ -50,6 +50,7 @@ class SecureChatServer:
         aes_key = None
         last_seqno = 0
         authenticated_user = None
+        session_id = None
         
         try:
             # 1. Receive ClientHello
@@ -178,7 +179,14 @@ class SecureChatServer:
                     break
                 
                 try:
-                    msg = ChatMessage.model_validate_json(data.decode())
+                    # Try to parse as ChatMessage first (has required fields)
+                    try:
+                        msg = ChatMessage.model_validate_json(data.decode())
+                    except:
+                        # If that fails, check if it's a Disconnect message
+                        disconnect = Disconnect.model_validate_json(data.decode())
+                        print(f"[<] Disconnect received: {disconnect.message}")
+                        break
                     print(f"[<] ChatMessage seqno={msg.seqno} from {msg.sender}")
                     
                     # Check replay attack
@@ -191,7 +199,7 @@ class SecureChatServer:
                     # Verify signature
                     ciphertext = b64d(msg.ciphertext_b64)
                     signature = b64d(msg.signature_b64)
-                    data_to_verify = str(msg.seqno).encode() + ciphertext
+                    data_to_verify = str(msg.seqno).encode() + str(msg.ts).encode() + ciphertext
                     
                     if not verify_signature(client_public_key_pem.decode(), data_to_verify, signature):
                         print(f"[!] SIGNATURE VERIFICATION FAILED!")
@@ -213,11 +221,13 @@ class SecureChatServer:
                     response_text = f"Server received: {plaintext.decode()}"
                     response_ct = aes_encrypt(aes_key, response_text.encode())
                     response_seqno = last_seqno + 1
-                    response_data = str(response_seqno).encode() + response_ct
+                    response_ts = now_ms()
+                    response_data = str(response_seqno).encode() + str(response_ts).encode() + response_ct
                     response_sig = sign_data(self.server_key_pem, response_data)
                     
                     response_msg = ChatMessage(
                         seqno=response_seqno,
+                        ts=response_ts,
                         ciphertext_b64=b64e(response_ct),
                         signature_b64=b64e(response_sig),
                         sender="server.local"
@@ -231,19 +241,35 @@ class SecureChatServer:
                     
                 except Exception as e:
                     print(f"[!] Error processing message: {e}")
+                    import traceback
+                    traceback.print_exc()
+                    # Send error response instead of breaking
+                    try:
+                        error = ErrorResponse(error="SERVER_ERROR", message=str(e))
+                        conn.sendall(error.model_dump_json().encode())
+                    except:
+                        pass
                     break
             
             # 7. Generate and send SessionReceipt
-            print("[*] Generating session receipt...")
-            transcript_hash = compute_transcript_hash(session_id)
-            receipt = SessionReceipt(
-                session_id=session_id,
-                transcript_hash=transcript_hash,
-                signature_b64=b64e(sign_data(self.server_key_pem, transcript_hash.encode())),
-                timestamp=now_ms()
-            )
-            conn.sendall(receipt.model_dump_json().encode())
-            print(f"[>] SessionReceipt sent (hash: {transcript_hash[:32]}...)")
+            if session_id:
+                print("[*] Generating session receipt...")
+                try:
+                    transcript_hash = compute_transcript_hash(session_id)
+                    receipt = SessionReceipt(
+                        session_id=session_id,
+                        transcript_hash=transcript_hash,
+                        signature_b64=b64e(sign_data(self.server_key_pem, transcript_hash.encode())),
+                        timestamp=now_ms()
+                    )
+                    conn.sendall(receipt.model_dump_json().encode())
+                    print(f"[>] SessionReceipt sent (hash: {transcript_hash[:32]}...)")
+                except Exception as e:
+                    print(f"[!] Error generating receipt: {e}")
+                    import traceback
+                    traceback.print_exc()
+            else:
+                print("[!] No session_id available, skipping receipt generation")
             
         except Exception as e:
             print(f"[!] Connection error: {e}")

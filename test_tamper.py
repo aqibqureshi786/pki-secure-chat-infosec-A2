@@ -80,13 +80,16 @@ tampered_ct = bytes(tampered_ct)
 print(f"    Tampered: {b64e(tampered_ct)[:40]}...")
 
 # Sign ORIGINAL ciphertext (attacker doesn't have private key)
-data_to_sign = str(seqno).encode() + ciphertext
+import time
+timestamp = int(time.time() * 1000)
+data_to_sign = str(seqno).encode() + str(timestamp).encode() + ciphertext
 signature = sign_data(client_key_pem, data_to_sign)
 
 # Send message with TAMPERED ciphertext but VALID signature of original
 print("\n[*] Sending tampered message...")
 msg = ChatMessage(
     seqno=seqno,
+    ts=timestamp,
     ciphertext_b64=b64e(tampered_ct),  # Tampered!
     signature_b64=b64e(signature),      # Valid signature of original
     sender=get_cert_cn(client_cert_pem)
